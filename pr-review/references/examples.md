@@ -72,7 +72,63 @@
 
 **Bad**: "Key design decisions: looks good."
 
-**Good**: "Key design decisions must explicitly list: thresholds/constants and where applied; early returns; scope restrictions; silent exclusion vs explicit rejection; witness vs enumeration behavior - each with citations. [Basis: code-read]"
+**Good**: "Key design decisions must explicitly list: thresholds/constants and where applied; early returns; scope restrictions; silent exclusion vs explicit rejection; witness vs enumeration behavior; important triggers/lifecycle hooks (and what they don't cover) - each with citations. [Basis: code-read]"
+
+---
+
+### Trigger completeness (event-driven state)
+
+**Bad**: "Resize handling is implemented via `ResizeObserver`, so canvas sizing is covered."
+
+**Good**: "If canvas pixel size depends on `devicePixelRatio`, `ResizeObserver` alone may miss DPR-only changes (monitor move/zoom) when the CSS box size doesn't change. Call this out and propose a concrete trigger (e.g., `window` resize, `matchMedia` resolution listener, or polling) + a reachable test/manual QA step. [Basis: code-read]"
+
+---
+
+### Runtime compatibility gate
+
+**Bad**: "Entry point and module format changed; tests pass, so runtime loading is fine."
+
+**Good**: "When entrypoint/module format/runtime flags change, list the effective runtime tuple (loader + artifact + flags), cite platform docs/spec for compatibility, and add a blocker if the tuple is unverified. [Basis: code-read]"
+
+---
+
+### Blast-radius discipline
+
+**Bad**: "Only changed files matter; no other paths reviewed."
+
+**Good**: "Map changed boundaries to key callers/consumers/runtime config (including unchanged files) and state behavioral impact with citations. [Basis: code-read]"
+
+---
+
+### Scope discipline
+
+**Bad**: "This PR adds a refresh button; require a new diagnostics page so reviewers can measure refresh speed."
+
+**Good**: "Keep findings tied to the issue, PR purpose, touched behavior, or concrete regressions from the diff. A new diagnostics page is out of scope unless the issue or PR explicitly includes observability/perf instrumentation work. [Basis: code-read]"
+
+---
+
+### Verification before escalation
+
+**Bad**: "The refresh path is probably too slow, so block merge until instrumentation is added."
+
+**Good**: "If the concern is in scope but not verified, ask for a concrete validation step or add a small follow-up task. Only escalate to a blocker when you can cite the failing behavior, missing requirement, or concrete repro. [Basis: code-read]"
+
+---
+
+### Evidence separation discipline
+
+**Bad**: "Issue alignment is proven by tests passing."
+
+**Good**: "Keep requirement/architecture conclusions on [Basis: code-read], and test execution on [Basis: tests-run], with separate citations for each. Do not cross-justify. [Basis: code-read]"
+
+---
+
+### Approval-gate discipline
+
+**Bad**: "APPROVE, though compatibility wasn’t verified and smoke checks were not run."
+
+**Good**: "If compatibility or runtime validation is unverified and risk-relevant, use REQUEST_CHANGES (or COMMENT) and add concrete validation tasks. APPROVE only after gates are met."
 
 ---
 
@@ -94,6 +150,33 @@ When writing review content:
 
 5. **Prefer concrete tasks over vague suggestions**
    - "Add test for null input" not "consider testing edge cases"
+
+6. **Check trigger completeness for derived state**
+   - If behavior depends on external signals (events, observers, globals), verify updates happen for all relevant changes (e.g., CSS size vs DPR changes for canvases).
+
+7. **Check lifecycle/cleanup for long-lived hooks**
+   - For new listeners/observers/timers/loops, verify there is a teardown path (dispose/unmount/window close) and it can’t double-register or double-start.
+
+8. **Check async/recovery state transitions**
+   - For init/recovery flows, look for re-entrancy guards, cancellation, and “what happens after failure” behavior; propose a reachable test or QA step if it’s not covered.
+
+9. **Check runtime/platform compatibility for entrypoint/format changes**
+   - If the PR changes module format, entrypoints, loader boundaries, or runtime flags, verify the runtime tuple is valid according to platform docs/spec and call out unverified compatibility as a blocker/risk.
+
+10. **Build a blast-radius map**
+   - Connect changed symbols/boundaries to callers, consumers, and runtime/config contracts, including unchanged files when behavior depends on them.
+
+11. **Screen findings for scope before escalating**
+   - Do not turn reviewer wishlist items into blockers; keep findings tied to requirements, touched behavior, or credible regressions from the diff.
+
+12. **Verify concerns before escalating**
+   - If a concern lacks a concrete repro, code-path citation, or missing-artifact proof, keep it as a question or validation task rather than a blocker.
+
+13. **Separate evidence bases**
+   - Keep code-read and tests-run claims distinct in findings and merge rationale.
+
+14. **Apply approval gates**
+   - Do not APPROVE when compatibility checks or risk-relevant runtime validation remain unverified.
 
 ## Priority Definitions
 

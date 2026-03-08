@@ -26,7 +26,7 @@ Evidence-based PR review workflow with self-audit for quality control.
 ## Workflow Overview
 
 ```
-Phase 0 (fetch) ──┬──► Phase 1 (evidence) ──┬──► Phase 3 (review) ──► Phase 4 (audit) ──► Phase 5 (finalize) ──► Phase 6 (render) ──► Phase 7 (comment) ──► Phase 8 (summary)
+Phase 0 (fetch) ──┬──► Phase 1 (evidence) ──┬──► Phase 3 (review + scope/verification triage) ──► Phase 4 (audit) ──► Phase 5 (finalize) ──► Phase 6 (render) ──► Phase 7 (comment) ──► Phase 8 (summary)
                   └──► Phase 2 (requirements)┘
 ```
 
@@ -96,8 +96,20 @@ After both Phase 1 and Phase 2 complete:
 - Output format: See Phase 3 in [references/phases.md](references/phases.md)
 - Output `<draft_review>` when complete
 
+Before writing blockers, suggestions, or tasks, run two gates on every candidate issue:
+- **Scope gate**: Keep only findings tied to the linked issue's acceptance criteria/constraints/non-goals, the PR's stated purpose, the touched behavior, or a credible regression introduced by the changed boundary.
+- **Verification gate**: Keep a finding only if the issue is supported by concrete evidence (citation plus code path, repro, failing validation, or explicit missing artifact). If scope is unclear or verification is weak, move it to `questions_for_author` or a validation task instead of escalating it.
+
+Out-of-scope example:
+- A PR that adds a refresh button can be reviewed for whether the button works, regresses existing behavior, or violates stated performance requirements.
+- Asking the author to add a brand-new diagnostic page to measure refresh speed is out of scope unless the linked issue or PR explicitly includes observability/performance instrumentation work.
+
 **Required elements**:
 - Summary with "Key design decisions" bullet (citations required)
+- `<logical_impact_sweep>` with startup/failure/lifecycle findings (citations required)
+- `<likely_regressions>` with 1-3 testable scenarios
+- `<evidence_confidence>` separating code-read confidence from runtime validation status
+- All blockers, non-blocking suggestions, and actionable tasks must pass the scope gate and verification gate
 - `<actionable_outcomes>` with 3-8 prioritized tasks
 - `<merge_recommendation>` with rationale
 
@@ -109,11 +121,15 @@ Spawn the pr-audit agent to audit the draft review:
 Task tool:
   subagent_type: "pr-audit"
   description: "Audit draft review"
-  prompt: "Audit this draft review for false positives and overstated claims.
+  prompt: "Audit this draft review for false positives, scope drift, and overstated claims.
 
            <draft_review>
            {draft_review_content}
            </draft_review>
+
+           <requirements_pack>
+           {requirements_pack_content}
+           </requirements_pack>
 
            <pr_diff>
            {diff_content}
@@ -130,12 +146,18 @@ The audit checks for:
 5. Terminology imprecision
 6. Unrealistic test suggestions
 7. Missing critical findings
+8. Evidence-basis misuse (`code-read` vs `tests-run`)
+9. Scope drift (reviewer asks for work outside issue/PR scope)
+10. Verification gaps (claims escalated without enough evidence)
+11. Approval-gate failures (unverified compatibility/risk-relevant runtime validation)
 
 ### Step 6: Phase 5 - Finalize Review
 
 - Input: `<draft_review>` + `<audit_report>`
 - Apply all `<required_edits>` from audit
 - Verify all claims have proper citations and basis tags
+- Verify blockers, suggestions, and tasks still stay within scope after edits
+- Verify merge recommendation still satisfies approval gates after edits
 - Output format: See Phase 5 in [references/phases.md](references/phases.md)
 - Output `<final_review>` as last artifact
 

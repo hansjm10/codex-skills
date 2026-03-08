@@ -1,7 +1,7 @@
 ---
 name: pr-audit
 description: |
-  Audit a PR review for false positives, overstated claims, and unsubstantiated assertions.
+  Audit a PR review for false positives, scope drift, overstated claims, and unsubstantiated assertions.
   Use when: (1) User runs `/pr-audit`, (2) User asks to "audit" or "check" a review,
   (3) User wants to find false positives or verify claims in a review,
   (4) User provides a review and asks if claims are justified.
@@ -10,7 +10,7 @@ description: |
 
 # PR Review Auditor
 
-Evaluate whether a PR review's claims are justified by evidence.
+Evaluate whether a PR review's claims are justified by evidence and stay within PR scope.
 
 ## Invocation
 
@@ -22,13 +22,14 @@ Evaluate whether a PR review's claims are justified by evidence.
 ## Purpose
 
 Find false positives, overstated claims, and non-evidence-based assertions in a PR review.
-This tool does NOT re-review the PR; it evaluates whether the review's claims are justified.
+This tool does NOT re-review the PR; it evaluates whether the review's claims are justified and whether the reviewer is asking for work that belongs outside the PR.
 
 ## Input
 
 Provide:
 1. **Review to audit** (required): The PR review text to audit
 2. **PR diff** (optional): If provided, enables verification of code-specific claims
+3. **Requirements pack** (optional but recommended): If provided, enables scope checks against issue criteria, constraints, and non-goals
 
 ## Audit Rules
 
@@ -72,6 +73,16 @@ For every false-positive candidate, propose:
 1. A tighter, defensible rewrite
 2. The exact evidence needed to validate the original claim
 
+### 6. Scope Discipline
+
+- If a finding asks for work unrelated to the linked issue, PR purpose, touched behavior, or a credible regression from the diff, mark it as out of scope.
+- Example: a PR adding a refresh button can justify findings about button behavior, regressions, or stated performance requirements; asking for a new diagnostics page to measure refresh speed is out of scope unless instrumentation was part of the issue/PR.
+
+### 7. Verification Before Escalation
+
+- Blockers and strong recommendations must be backed by concrete evidence, repro steps, a missing required behavior, or an explicit validation gap tied to scope.
+- If the concern is plausible but not verified, downgrade it to a question or follow-up validation task rather than endorsing it as a blocker.
+
 ## Output Format
 
 ```xml
@@ -97,14 +108,23 @@ For every false-positive candidate, propose:
     <blocker>
       <claim>[Blocker from review]</claim>
       <truly_blocking>[Yes | No | Unclear]</truly_blocking>
+      <scope_status>[In scope | Out of scope | Unclear]</scope_status>
       <verification_status>[Verified | Not verifiable | Contradicted]</verification_status>
       <notes>[Tight, factual notes]</notes>
     </blocker>
   </blocker_sanity_check>
 
+  <scope_violations>
+    - [Review finding]: asks for work outside the issue/PR scope
+  </scope_violations>
+
+  <verification_gaps>
+    - [Review finding]: escalated without concrete evidence or a real repro
+  </verification_gaps>
+
   <missing_context_requests>
     - [Minimal list of PR snippets required to verify disputed claims]
-    - [Prioritize correctness and exploit-related claims]
+    - [Prioritize blocker claims, scope disputes, and exploit-related claims]
   </missing_context_requests>
 
   <cleaned_review_snippet>
@@ -121,10 +141,14 @@ For every false-positive candidate, propose:
 1. **List strongest confidence statements** from the review
 2. **Check each for evidence support**
 3. **Audit each blocker**:
-   - Is it actually blocking given stated requirements?
+   - Is it actually blocking given stated requirements and changed behavior?
+   - Is it in scope for this PR, or is it reviewer preference / unrelated follow-up work?
    - Does repro logically demonstrate the issue?
    - Does proposed fix address the stated problem?
-4. **Check for internal contradictions** (e.g., "epsilon applied consistently" vs later complaints about epsilon behavior)
+4. **Check major suggestions and follow-ups**:
+   - Are they in scope?
+   - Are they verified strongly enough for their stated severity?
+5. **Check for internal contradictions** (e.g., "epsilon applied consistently" vs later complaints about epsilon behavior)
 
 ## Classification Guide
 
@@ -161,3 +185,15 @@ For every false-positive candidate, propose:
   - No supporting code cited
 - Better phrasing: "Implements a Bellman-Ford-style relaxation loop; iteration count and cycle reconstruction need confirmation."
 - Ask for: "findNetPositiveCycle implementation including loop bounds and predecessor handling."
+
+### Example 3: Out-of-Scope Review Ask
+
+**Input claim**: "This refresh-button PR should add a diagnostics page so we can measure refresh speed."
+
+**Audit**:
+- Classification: Unsubstantiated
+- Why:
+  - The requested diagnostics page is a net-new surface, not a defect in the changed refresh-button behavior
+  - Unless the issue/PR explicitly includes instrumentation or perf tooling, this is scope drift
+- Better phrasing: "If refresh performance is a stated requirement, request a concrete validation step for the button path; otherwise do not block on unrelated diagnostics UI."
+- Ask for: "Linked issue text or PR description showing diagnostics/performance instrumentation is in scope."

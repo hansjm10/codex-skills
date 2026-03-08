@@ -36,6 +36,7 @@
 4. List test changes
 5. List documentation changes
 6. Note any constants, thresholds, or magic numbers
+7. Build a short blast-radius map (entrypoints/callers/consumers/config) that may affect behavior beyond changed hunks
 
 **Output**:
 ```xml
@@ -63,6 +64,10 @@
     - EPSILON = 1e-8 (file.ts:10)
     - MAX_RETRIES = 3 (file.ts:15)
   </notable_constants_and_thresholds>
+  <blast_radius_map>
+    - changed_symbol_or_boundary -> contextual dependency (changed|unchanged) with citation
+    - runtime/config contract file(s) involved in effective behavior
+  </blast_radius_map>
 </evidence_pack>
 ```
 
@@ -112,6 +117,28 @@
 - `<evidence_pack>` from Phase 1
 - `<requirements_pack>` from Phase 2
 
+**Required reasoning sweep (keep it short)**:
+- If the PR touches event-driven/runtime code, do a quick “logic hazard sweep” while drafting:
+  - Derived state + triggers (what changes over time; what recomputes; what can go stale)
+  - Lifecycle/cleanup (listeners/observers/timers/loops; where they stop/dispose)
+  - Async/recovery re-entrancy (overlapping init/recover; cancellation/guards)
+- If the PR changes entrypoints, module format, runtime flags, or file extensions, add a short compatibility sweep:
+  - Effective runtime tuple (loader + artifact format + runtime flags),
+  - Compatibility verdict from platform docs/spec,
+  - Concrete blocker/task if compatibility is not verified.
+- Run a behavioral/logical pass:
+  - Startup/initialization contract,
+  - Failure/fallback/retry behavior,
+  - Reload/disposal/lifecycle edge cases.
+- Convert blast-radius evidence into explicit risk statements (or explicit no-risk findings) with citations.
+- For each candidate blocker/suggestion/test/doc task, run a scope gate:
+  - `in scope` if it maps to issue criteria/constraints/non-goals, the PR's stated purpose, touched behavior, or a credible regression from the changed boundary.
+  - `out of scope` if it asks for a net-new feature, diagnostic surface, refactor, or infrastructure work that is not required for the PR's goal or changed behavior.
+- After scope triage, run a verification gate:
+  - blockers need a concrete mechanism/repro, missing required validation, or direct code-path failure with citations,
+  - non-blocking suggestions/test gaps/doc gaps need the exact missing artifact or scenario with citations,
+  - if the concern is in-scope but not verified, move it to `questions_for_author` or an explicit validation task instead of escalating it.
+
 **Output**:
 ```xml
 <draft_review>
@@ -124,6 +151,12 @@
       - Decision 1 with citation
       - Decision 2 with citation
   </summary>
+
+  <logical_impact_sweep>
+    - startup/initialization finding(s) with citation
+    - runtime transition/failure-path finding(s) with citation
+    - lifecycle/reload/disposal finding(s) with citation
+  </logical_impact_sweep>
 
   <blockers>
     [Issues that must be fixed before merge, with citations and repros]
@@ -141,6 +174,15 @@
     [Missing or outdated docs]
   </documentation_gaps>
 
+  <likely_regressions>
+    [1-3 concrete, testable likely regression scenarios with citations]
+  </likely_regressions>
+
+  <evidence_confidence>
+    <code_read_confidence>[bounded statement + citations]</code_read_confidence>
+    <runtime_validation>[tests-run evidence or explicit not-run disclosure]</runtime_validation>
+  </evidence_confidence>
+
   <actionable_outcomes>
     <task priority="P1" effort="S">
       <title>Short title</title>
@@ -156,7 +198,7 @@
   </questions_for_author>
 
   <merge_recommendation>
-    [APPROVE | REQUEST_CHANGES | COMMENT with rationale]
+    [APPROVE | REQUEST_CHANGES | COMMENT with rationale; must satisfy Merge Approval Gate]
   </merge_recommendation>
 </draft_review>
 ```
@@ -176,6 +218,11 @@
 6. Verify terminology precision
 7. Check test suggestions are realistic
 8. Identify any missing critical findings
+9. Verify runtime/platform compatibility sweep is present when entrypoints/module format/runtime flags changed
+10. Verify evidence separation (code-read vs tests-run) and basis-tag consistency
+11. Verify findings stay within PR scope and do not introduce reviewer-preference work
+12. Verify escalated findings passed the verification gate before being labeled blockers/suggestions
+13. Verify merge recommendation satisfies approval gates
 
 **Output**:
 ```xml
@@ -208,6 +255,22 @@
     - [Suggestion]: Not implementable with current fixtures
   </test_realism_violations>
 
+  <evidence_basis_violations>
+    - [Claim]: mixes or misuses [Basis: code-read]/[Basis: tests-run]
+  </evidence_basis_violations>
+
+  <scope_violations>
+    - [Finding]: outside issue/PR scope or asks for unrelated net-new work
+  </scope_violations>
+
+  <verification_gaps>
+    - [Finding]: escalated without concrete evidence, repro, or missing-artifact proof
+  </verification_gaps>
+
+  <approval_gate_failures>
+    - [Gate item not met and why]
+  </approval_gate_failures>
+
   <missing_critical_findings>
     - [Finding that should have been in draft]
   </missing_critical_findings>
@@ -235,6 +298,10 @@
 2. Ensure all claims have citations
 3. Ensure language controls are satisfied
 4. Verify actionable_outcomes is present and concrete
+5. Remove or downgrade out-of-scope findings and tasks
+6. Remove or downgrade in-scope findings that still lack verification
+7. Verify merge recommendation still passes approval gates after edits
+8. Ensure evidence_confidence remains explicit (including not-run disclosures when applicable)
 
 **Output**:
 ```xml
