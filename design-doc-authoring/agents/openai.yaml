@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design Doc Authoring"
+  short_description: "Draft formal design docs from a standard template"
+  default_prompt: "Use $design-doc-authoring to look up issue 412, draft a formal design document from the bundled template, put the doc on its own related branch, and open a PR for review."
